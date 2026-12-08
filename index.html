@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#742b62">
+<title>FRUTI STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff8fc;color:#38253b;font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#70285f,#bd5790);color:white;padding:25px 18px}
+header h1{margin:0;font-size:28px;letter-spacing:2px}
+header p{margin:7px 0 0;color:#ffe5f3}
+main{max-width:900px;margin:auto;padding:20px}
+.panel{background:white;border:1px solid #f0d9e8;border-radius:17px;padding:18px;margin-bottom:17px;box-shadow:0 4px 16px #70285f0c}
+h2{font-size:19px;margin:0 0 14px}
+input,textarea{width:100%;padding:12px;border:1px solid #e7cbdc;border-radius:10px;font:inherit;margin:6px 0 12px}
+textarea{min-height:85px;resize:vertical}
+button{border:0;border-radius:10px;padding:12px 16px;background:#873c75;color:white;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#f5e7f0;color:#743260}
+button.danger{background:#fff0f0;color:#a22}
+.scene{border:1px solid #efd9e8;border-radius:13px;padding:14px;margin:12px 0}
+.scene h3{margin:0 0 10px}
+.scene img{width:100%;max-height:380px;object-fit:contain;border-radius:10px;background:#f8edf4}
+.small{font-size:13px;color:#876e80}
+#status{color:#39764a;font-size:13px}
+footer{text-align:center;padding:25px;color:#947c8e;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍓 FRUTI STUDIO</h1>
+  <p>Crea. Anima. Cuenta historias.</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>🎬 Mi proyecto</h2>
+    <label>Nombre de la frutinovela</label>
+    <input id="projectName" placeholder="Ej. La boda que terminó en traición">
+    <label>Descripción de la historia</label>
+    <textarea id="description" placeholder="Escribe de qué trata tu historia..."></textarea>
+    <button onclick="saveProject()">Guardar proyecto</button>
+    <span id="status"></span>
+  </section>
+
+  <section class="panel">
+    <h2>🎭 Mis escenas</h2>
+    <p class="small">Sube una imagen vertical y escribe lo que ocurre en cada escena.</p>
+    <div id="scenes"></div>
+    <button onclick="addScene()">＋ Agregar escena</button>
+  </section>
+</main>
+<footer>FRUTI STUDIO · Tu imaginación se convierte en historias 🍓</footer>
+
+<script>
+let scenes=[];
+let nextId=1;
+
+function addScene(){
+  const id=nextId++;
+  scenes.push({id,text:"",image:""});
+  renderScenes();
+  saveProject(false);
+}
+
+function renderScenes(){
+  const area=document.getElementById("scenes");
+  area.innerHTML="";
+  scenes.forEach((scene,index)=>{
+    const card=document.createElement("div");
+    card.className="scene";
+
+    const heading=document.createElement("h3");
+    heading.textContent="Escena "+(index+1);
+    card.appendChild(heading);
+
+    const label=document.createElement("label");
+    label.textContent="Descripción o diálogo";
+    card.appendChild(label);
+
+    const textarea=document.createElement("textarea");
+    textarea.placeholder="¿Qué sucede en esta escena?";
+    textarea.value=scene.text;
+    textarea.oninput=()=>{scene.text=textarea.value;saveProject(false)};
+    card.appendChild(textarea);
+
+    const fileLabel=document.createElement("label");
+    fileLabel.textContent="Imagen de la escena";
+    card.appendChild(fileLabel);
+
+    const file=document.createElement("input");
+    file.type="file";
+    file.accept="image/*";
+    file.onchange=()=>{
+      const selected=file.files[0];
+      if(!selected)return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        scene.image=reader.result;
+        renderScenes();
+        saveProject(false);
+      };
+      reader.readAsDataURL(selected);
+    };
+    card.appendChild(file);
+
+    if(scene.image){
+      const img=document.createElement("img");
+      img.src=scene.image;
+      img.alt="Imagen de la escena "+(index+1);
+      card.appendChild(img);
+    }
+
+    const remove=document.createElement("button");
+    remove.className="danger";
+    remove.textContent="Eliminar escena";
+    remove.onclick=()=>{
+      scenes=scenes.filter(s=>s.id!==scene.id);
+      renderScenes();
+      saveProject(false);
+    };
+    card.appendChild(remove);
+    area.appendChild(card);
+  });
+}
+
+function saveProject(show=true){
+  const data={
+    name:document.getElementById("projectName").value,
+    description:document.getElementById("description").value,
+    scenes:scenes
+  };
+  try{
+    localStorage.setItem("frutiStudioProject",JSON.stringify(data));
+    if(show)document.getElementById("status").textContent=" ✓ Proyecto guardado en este dispositivo";
+  }catch(error){
+    if(show)document.getElementById("status").textContent=" No hay espacio suficiente para guardar las imágenes.";
+  }
+}
+
+function loadProject(){
+  try{
+    const saved=JSON.parse(localStorage.getItem("frutiStudioProject"));
+    if(!saved)return;
+    document.getElementById("projectName").value=saved.name||"";
+    document.getElementById("description").value=saved.description||"";
+    scenes=saved.scenes||[];
+    nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
+    renderScenes();
+  }catch(error){}
+}
+loadProject();
+if(scenes.length===0)addScene();
+</script>
+</body>
+</html>
