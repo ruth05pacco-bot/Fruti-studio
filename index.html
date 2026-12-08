@@ -131,6 +131,8 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 <option value="zoomOut">Alejamiento suave</option>
 <option value="panLeft">Desplazamiento izquierda</option>
 <option value="panRight">Desplazamiento derecha</option>
+<option value="panUp">Desplazamiento hacia arriba</option>
+<option value="panDown">Desplazamiento hacia abajo</option>
 <option value="none">Imagen fija</option>
 </select>
 <label>Duración de transición</label>
@@ -165,7 +167,7 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 let scenes=[],nextId=1,current=0,playing=false,playTimer=null;
 
 function addScene(){
-scenes.push({id:nextId++,text:"",image:"",duration:5,motion:"zoom"});
+scenes.push({id:nextId++,text:"",image:"",duration:5,motion:"zoom",motionSpeed:"medium"});
 render();
 saveProject(false);
 }
@@ -264,7 +266,7 @@ motionLabel.textContent="Movimiento de esta escena";
 card.appendChild(motionLabel);
 
 const motion=document.createElement("select");
-[["zoom","Acercamiento suave"],["zoomOut","Alejamiento suave"],["panLeft","Desplazamiento izquierda"],["panRight","Desplazamiento derecha"],["none","Imagen fija"]].forEach(([value,label])=>{
+[["zoom","Acercamiento suave"],["zoomOut","Alejamiento suave"],["panLeft","Desplazamiento izquierda"],["panRight","Desplazamiento derecha"],["panUp","Desplazamiento hacia arriba"],["panDown","Desplazamiento hacia abajo"],["none","Imagen fija"]].forEach(([value,label])=>{
 const option=document.createElement("option");
 option.value=value;
 option.textContent=label;
@@ -273,6 +275,21 @@ motion.appendChild(option);
 motion.value=s.motion||"zoom";
 motion.onchange=()=>{s.motion=motion.value;saveProject(false)};
 card.appendChild(motion);
+
+const speedLabel=document.createElement("label");
+speedLabel.textContent="Velocidad del movimiento";
+card.appendChild(speedLabel);
+
+const speed=document.createElement("select");
+[["slow","Suave"],["medium","Media"],["fast","Rápida"]].forEach(([value,label])=>{
+const option=document.createElement("option");
+option.value=value;
+option.textContent=label;
+speed.appendChild(option);
+});
+speed.value=s.motionSpeed||"medium";
+speed.onchange=()=>{s.motionSpeed=speed.value;saveProject(false)};
+card.appendChild(speed);
 
 const actions=document.createElement("div");
 actions.className="scene-actions";
@@ -450,7 +467,7 @@ if(saved){
 document.getElementById("projectName").value=saved.name||"";
 document.getElementById("description").value=saved.description||"";
 scenes=saved.scenes||[];
-scenes.forEach(s=>{s.duration=s.duration||5;s.motion=s.motion||"zoom"});
+scenes.forEach(s=>{s.duration=s.duration||5;s.motion=s.motion||"zoom";s.motionSpeed=s.motionSpeed||"medium"});
 if(saved.defaultMotion)document.getElementById("defaultMotion").value=saved.defaultMotion;
 if(saved.transitionDuration)document.getElementById("transitionDuration").value=saved.transitionDuration;
 nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
@@ -472,8 +489,9 @@ img.src=scene.image;
 });
 }
 
-function drawCover(ctx,img,progress,motion,clear=true){
+function drawCover(ctx,img,progress,motion,clear=true,motionSpeed="medium"){
 const W=ctx.canvas.width,H=ctx.canvas.height;
+const intensity=motionSpeed==="slow"?0.06:(motionSpeed==="fast"?0.20:0.12);
 if(clear){
 ctx.fillStyle="#211722";
 ctx.fillRect(0,0,W,H);
@@ -483,26 +501,27 @@ if(!img)return;
 const base=Math.max(W/img.width,H/img.height);
 let scale=base,dx=0,dy=0;
 
-if(motion==="zoom")scale=base*(1+.12*progress);
-if(motion==="zoomOut")scale=base*(1.12-.12*progress);
+if(motion==="zoom")scale=base*(1+intensity*progress);
+if(motion==="zoomOut")scale=base*(1+intensity*(1-progress));
 
-if(motion==="panLeft"||motion==="panRight"){
-scale=base*1.12;
-dx=(W-img.width*scale)*(motion==="panLeft"?progress:1-progress);
+if(["panLeft","panRight","panUp","panDown"].includes(motion)){
+scale=base*(1+intensity);
 }
 
 const dw=img.width*scale,dh=img.height*scale;
-
-if(motion==="zoom"||motion==="zoomOut"){
 dx=(W-dw)/2;
-}
 dy=(H-dh)/2;
+
+if(motion==="panLeft")dx=(W-dw)*progress;
+if(motion==="panRight")dx=(W-dw)*(1-progress);
+if(motion==="panUp")dy=(H-dh)*progress;
+if(motion==="panDown")dy=(H-dh)*(1-progress);
 
 ctx.drawImage(img,dx,dy,dw,dh);
 }
 
-function drawTransition(ctx,currentImg,nextImg,currentProgress,nextProgress,currentMotion,nextMotion,alpha){
-drawCover(ctx,currentImg,currentProgress,currentMotion,true);
+function drawTransition(ctx,currentImg,nextImg,currentProgress,nextProgress,currentMotion,nextMotion,alpha,currentSpeed="medium",nextSpeed="medium"){
+drawCover(ctx,currentImg,currentProgress,currentMotion,true,currentSpeed);
 
 if(!nextImg)return;
 
@@ -512,7 +531,7 @@ temp.width=W;
 temp.height=H;
 const tempCtx=temp.getContext("2d");
 
-drawCover(tempCtx,nextImg,nextProgress,nextMotion,true);
+drawCover(tempCtx,nextImg,nextProgress,nextMotion,true,nextSpeed);
 
 ctx.save();
 ctx.globalAlpha=alpha;
@@ -565,10 +584,12 @@ local,
 nextProgress,
 scenes[index].motion||"zoom",
 scenes[nextIndex].motion||"zoom",
-alpha
+alpha,
+scenes[index].motionSpeed||"medium",
+scenes[nextIndex].motionSpeed||"medium"
 );
 }else{
-drawCover(ctx,images[index],local,scenes[index].motion||document.getElementById("defaultMotion").value);
+drawCover(ctx,images[index],local,scenes[index].motion||document.getElementById("defaultMotion").value,true,scenes[index].motionSpeed||"medium");
 }
 
 previewAnimationId=requestAnimationFrame(frame);
@@ -655,10 +676,12 @@ t,
 nextProgress,
 scenes[i].motion||document.getElementById("defaultMotion").value,
 scenes[i+1].motion||"zoom",
-alpha
+alpha,
+scenes[i].motionSpeed||"medium",
+scenes[i+1].motionSpeed||"medium"
 );
 }else{
-drawCover(ctx,images[i],t,scenes[i].motion||document.getElementById("defaultMotion").value);
+drawCover(ctx,images[i],t,scenes[i].motion||document.getElementById("defaultMotion").value,true,scenes[i].motionSpeed||"medium");
 }
 
 await new Promise(r=>setTimeout(r,1000/fps));
