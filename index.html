@@ -29,17 +29,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .screen .caption{position:absolute;bottom:12px;left:8px;right:8px;background:#0009;color:white;padding:8px;border-radius:7px;font-size:13px}
 .controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-top:12px}
 .timeline{display:flex;gap:9px;overflow-x:auto;padding:8px 2px 14px}
-.clip{flex:0 0 145px;border:2px solid #ead5e5;border-radius:12px;padding:8px;background:#fffaff}
+.clip{flex:0 0 145px;border:2px solid #ead5e5;border-radius:12px;padding:8px;background:#fffaff;cursor:pointer}
 .clip.active{border-color:#a44284;background:#fff0fa}
 .clip img{width:100%;height:110px;object-fit:cover;border-radius:7px;background:#f3e9f1}
 .clip strong{display:block;margin:6px 0;font-size:13px}
-.clip input{font-size:12px;padding:7px;margin:3px 0}
 .scene{border:1px solid #efd9e8;border-radius:12px;padding:12px;margin:10px 0}
 .scene img{width:100%;max-height:250px;object-fit:contain;background:#f8edf4;border-radius:8px}
 .scene-actions{display:flex;flex-wrap:wrap;gap:4px}
 .status{font-size:13px;color:#39764a}
-footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
+hr{border:0;border-top:1px solid #efd9e8;margin:18px 0}
 @media(max-width:720px){.layout{grid-template-columns:1fr}main{padding:10px}.panel{padding:13px}}
+footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 </style>
 </head>
 <body>
@@ -47,7 +47,6 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 <h1>🍓 FRUTI STUDIO</h1>
 <p>Crea. Anima. Cuenta historias.</p>
 </header>
-
 <main>
 <section class="panel">
 <h2>🎬 Mi proyecto</h2>
@@ -73,9 +72,8 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 </div>
 <p class="small" id="counter" style="color:#f6ddec">Escena 0 de 0</p>
 </div>
-<p class="small">Vista previa de las imágenes y el orden de tu episodio.</p>
+<p class="small">Vista previa secuencial de las imágenes y el orden del episodio.</p>
 </section>
-
 <section class="panel">
 <h2>⏱️ Duración del episodio</h2>
 <div style="font-size:30px;font-weight:bold" id="totalTime">0 s</div>
@@ -87,8 +85,43 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 </div>
 
 <section class="panel">
+<h2>🎤 Voces, diálogos y música</h2>
+<p class="small">Escribe la narración o el diálogo y escúchalo con las voces disponibles en tu navegador.</p>
+<label>Texto para narrar</label>
+<textarea id="voiceText" placeholder="Escribe aquí la narración o el diálogo..."></textarea>
+<div class="layout" style="grid-template-columns:1fr 1fr">
+<div>
+<label>Voz disponible</label>
+<select id="voiceSelect"><option value="">Voz predeterminada</option></select>
+</div>
+<div>
+<label>Velocidad de voz</label>
+<select id="voiceRate">
+<option value="0.8">Lenta</option>
+<option value="1" selected>Normal</option>
+<option value="1.15">Ágil</option>
+<option value="1.3">Rápida</option>
+</select>
+</div>
+</div>
+<div class="controls" style="justify-content:flex-start">
+<button onclick="speakText()">▶ Escuchar voz</button>
+<button class="secondary" onclick="stopSpeech()">■ Detener voz</button>
+</div>
+<hr>
+<h3>🎵 Música y efectos de sonido</h3>
+<label>Subir música o efecto de sonido</label>
+<input id="audioFile" type="file" accept="audio/*">
+<audio id="audioPreview" controls style="width:100%;display:none;margin:8px 0"></audio>
+<label>Volumen del audio</label>
+<input id="audioVolume" type="range" min="0" max="100" value="20">
+<p class="small" id="audioStatus">Todavía no has añadido un audio.</p>
+<p class="small">En esta versión puedes escuchar la voz y el audio por separado. La mezcla sincronizada y la exportación conjunta al MP4 serán funciones posteriores.</p>
+</section>
+
+<section class="panel">
 <h2>📽️ Línea de tiempo</h2>
-<p class="small">Selecciona una escena para verla. Ajusta su duración.</p>
+<p class="small">Selecciona una escena para verla y revisar su duración.</p>
 <div class="timeline" id="timeline"></div>
 </section>
 
@@ -101,11 +134,7 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 <footer>FRUTI STUDIO · Tu imaginación se convierte en historias 🍓</footer>
 
 <script>
-let scenes=[];
-let nextId=1;
-let current=0;
-let playing=false;
-let playTimer=null;
+let scenes=[],nextId=1,current=0,playing=false,playTimer=null;
 
 function addScene(){
 scenes.push({id:nextId++,text:"",image:"",duration:5});
@@ -126,6 +155,7 @@ area.innerHTML="";
 scenes.forEach((s,i)=>{
 const card=document.createElement("div");
 card.className="scene";
+
 const title=document.createElement("h3");
 title.textContent="Escena "+(i+1);
 card.appendChild(title);
@@ -168,24 +198,42 @@ card.appendChild(img);
 }
 
 const durationLabel=document.createElement("label");
-durationLabel.textContent="Duración en segundos";
+durationLabel.textContent="Duración en segundos (1 a 300)";
 card.appendChild(durationLabel);
 
 const duration=document.createElement("input");
 duration.type="number";
 duration.min="1";
-duration.max="60";
+duration.max="300";
+duration.step="1";
 duration.value=s.duration||5;
 duration.onchange=()=>{
-s.duration=Math.max(1,Math.min(60,Number(duration.value)||5));
+s.duration=Math.max(1,Math.min(300,Number(duration.value)||5));
 renderTimeline();
 updateTime();
 saveProject(false);
 };
 card.appendChild(duration);
 
+const presets=document.createElement("div");
+[5,10,15,20,30,45,60,90,120,180].forEach(seconds=>{
+const preset=document.createElement("button");
+preset.className="secondary";
+preset.textContent=seconds+" s";
+preset.onclick=()=>{
+s.duration=seconds;
+duration.value=seconds;
+renderTimeline();
+updateTime();
+saveProject(false);
+};
+presets.appendChild(preset);
+});
+card.appendChild(presets);
+
 const actions=document.createElement("div");
 actions.className="scene-actions";
+
 const up=document.createElement("button");
 up.className="secondary";
 up.textContent="↑ Subir";
@@ -205,6 +253,7 @@ remove.className="secondary";
 remove.textContent="Eliminar";
 remove.onclick=()=>deleteScene(s.id);
 actions.appendChild(remove);
+
 card.appendChild(actions);
 area.appendChild(card);
 });
@@ -219,8 +268,8 @@ clip.className="clip"+(i===current?" active":"");
 clip.onclick=()=>selectScene(i);
 
 const img=document.createElement("img");
-img.src=s.image||"";
-img.alt=s.image?"Imagen de escena":"Sin imagen";
+if(s.image)img.src=s.image;
+img.alt="Imagen de escena";
 clip.appendChild(img);
 
 const title=document.createElement("strong");
@@ -250,19 +299,18 @@ img.src=s.image;
 img.alt="Vista previa";
 screen.appendChild(img);
 }else{
-const placeholder=document.createElement("div");
-placeholder.className="placeholder";
-placeholder.textContent="🍓 Sube una imagen a esta escena";
-screen.appendChild(placeholder);
+const p=document.createElement("div");
+p.className="placeholder";
+p.textContent="🍓 Sube una imagen a esta escena";
+screen.appendChild(p);
 }
 if(s.text){
-const caption=document.createElement("div");
-caption.className="caption";
-caption.textContent=s.text;
-screen.appendChild(caption);
+const c=document.createElement("div");
+c.className="caption";
+c.textContent=s.text;
+screen.appendChild(c);
 }
-document.getElementById("counter").textContent=
-"Escena "+(current+1)+" de "+scenes.length;
+document.getElementById("counter").textContent="Escena "+(current+1)+" de "+scenes.length;
 }
 
 function selectScene(i){
@@ -278,6 +326,7 @@ current=(current+1)%scenes.length;
 renderTimeline();
 showPreview();
 }
+
 function previousScene(){
 if(!scenes.length)return;
 current=(current-1+scenes.length)%scenes.length;
@@ -285,11 +334,11 @@ renderTimeline();
 showPreview();
 }
 
-function moveScene(i,dir){
-const target=i+dir;
-if(target<0||target>=scenes.length)return;
-[scenes[i],scenes[target]]=[scenes[target],scenes[i]];
-current=target;
+function moveScene(i,d){
+const t=i+d;
+if(t<0||t>=scenes.length)return;
+[scenes[i],scenes[t]]=[scenes[t],scenes[i]];
+current=t;
 render();
 saveProject(false);
 }
@@ -302,8 +351,8 @@ saveProject(false);
 }
 
 function updateTime(){
-const total=scenes.reduce((sum,s)=>sum+(Number(s.duration)||5),0);
-document.getElementById("totalTime").textContent=total+" s";
+document.getElementById("totalTime").textContent=
+scenes.reduce((n,s)=>n+(Number(s.duration)||5),0)+" s";
 }
 
 function togglePlay(){
@@ -318,7 +367,6 @@ function runScene(){
 if(!playing)return;
 showPreview();
 renderTimeline();
-const duration=(Number(scenes[current]?.duration)||5)*1000;
 playTimer=setTimeout(()=>{
 if(!playing)return;
 if(current<scenes.length-1){
@@ -327,7 +375,7 @@ runScene();
 }else{
 stopPlay();
 }
-},duration);
+},(Number(scenes[current]?.duration)||5)*1000);
 }
 
 function stopPlay(){
@@ -344,7 +392,7 @@ scenes
 };
 try{
 localStorage.setItem("frutiStudioProject",JSON.stringify(data));
-if(show)document.getElementById("status").textContent=" ✓ Proyecto guardado";
+if(show)document.getElementById("status").textContent=" ✓ Proyecto guardado en este dispositivo";
 }catch(e){
 if(show)document.getElementById("status").textContent=" No hay espacio suficiente. Prueba con imágenes más pequeñas.";
 }
@@ -357,13 +405,77 @@ if(saved){
 document.getElementById("projectName").value=saved.name||"";
 document.getElementById("description").value=saved.description||"";
 scenes=saved.scenes||[];
-scenes.forEach(s=>{s.duration=s.duration||5});
+scenes.forEach(s=>s.duration=s.duration||5);
 nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
 }
 }catch(e){}
 if(!scenes.length)addScene();
 render();
 }
+
+function populateVoices(){
+const select=document.getElementById("voiceSelect");
+if(!select||!("speechSynthesis" in window))return;
+const previous=select.value;
+const voices=window.speechSynthesis.getVoices();
+select.innerHTML='<option value="">Voz predeterminada</option>';
+voices.forEach((voice,index)=>{
+const option=document.createElement("option");
+option.value=String(index);
+option.textContent=voice.name+" ("+voice.lang+")";
+select.appendChild(option);
+});
+if(previous)select.value=previous;
+}
+
+function speakText(){
+if(!("speechSynthesis" in window)){
+alert("Este navegador no ofrece lectura de texto a voz. Prueba con Chrome actualizado.");
+return;
+}
+const text=document.getElementById("voiceText").value.trim();
+if(!text){
+alert("Escribe primero la narración o el diálogo.");
+return;
+}
+window.speechSynthesis.cancel();
+const utterance=new SpeechSynthesisUtterance(text);
+const voices=window.speechSynthesis.getVoices();
+const selected=document.getElementById("voiceSelect").value;
+if(selected!==""&&voices[Number(selected)])utterance.voice=voices[Number(selected)];
+utterance.lang=(utterance.voice&&utterance.voice.lang)||"es-ES";
+utterance.rate=Number(document.getElementById("voiceRate").value)||1;
+window.speechSynthesis.speak(utterance);
+}
+
+function stopSpeech(){
+if("speechSynthesis" in window)window.speechSynthesis.cancel();
+}
+
+function setupAudioUpload(){
+const file=document.getElementById("audioFile");
+const player=document.getElementById("audioPreview");
+const volume=document.getElementById("audioVolume");
+if(!file||!player)return;
+file.onchange=()=>{
+const selected=file.files&&file.files[0];
+if(!selected)return;
+if(player.dataset.url)URL.revokeObjectURL(player.dataset.url);
+const url=URL.createObjectURL(selected);
+player.src=url;
+player.dataset.url=url;
+player.style.display="block";
+document.getElementById("audioStatus").textContent="Audio cargado: "+selected.name;
+player.volume=Number(volume.value)/100;
+};
+volume.oninput=()=>{player.volume=Number(volume.value)/100};
+}
+
+if("speechSynthesis" in window){
+populateVoices();
+window.speechSynthesis.onvoiceschanged=populateVoices;
+}
+setupAudioUpload();
 loadProject();
 </script>
 </body>
