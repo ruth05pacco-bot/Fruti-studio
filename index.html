@@ -3,155 +3,368 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#742b62">
 <title>FRUTI STUDIO</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff8fc;color:#38253b;font-family:Arial,sans-serif}
-header{background:linear-gradient(120deg,#70285f,#bd5790);color:white;padding:25px 18px}
-header h1{margin:0;font-size:28px;letter-spacing:2px}
+body{margin:0;background:#fff7fc;color:#39283b;font-family:Arial,sans-serif}
+header{background:linear-gradient(120deg,#70285f,#c45b91);color:white;padding:22px}
+header h1{margin:0;font-size:27px;letter-spacing:2px}
 header p{margin:7px 0 0;color:#ffe5f3}
-main{max-width:900px;margin:auto;padding:20px}
-.panel{background:white;border:1px solid #f0d9e8;border-radius:17px;padding:18px;margin-bottom:17px;box-shadow:0 4px 16px #70285f0c}
+main{max-width:1050px;margin:auto;padding:18px}
+.panel{background:white;border:1px solid #efd9e8;border-radius:17px;padding:17px;margin-bottom:16px;box-shadow:0 4px 16px #70285f0c}
 h2{font-size:19px;margin:0 0 14px}
-input,textarea{width:100%;padding:12px;border:1px solid #e7cbdc;border-radius:10px;font:inherit;margin:6px 0 12px}
-textarea{min-height:85px;resize:vertical}
-button{border:0;border-radius:10px;padding:12px 16px;background:#873c75;color:white;font-weight:bold;cursor:pointer;margin:4px}
+input,textarea,select{width:100%;padding:11px;border:1px solid #e7cbdc;border-radius:9px;font:inherit;margin:5px 0 12px}
+textarea{min-height:75px}
+button{border:0;border-radius:9px;padding:11px 14px;background:#873c75;color:white;font-weight:bold;cursor:pointer;margin:3px}
 button.secondary{background:#f5e7f0;color:#743260}
-button.danger{background:#fff0f0;color:#a22}
-.scene{border:1px solid #efd9e8;border-radius:13px;padding:14px;margin:12px 0}
-.scene h3{margin:0 0 10px}
-.scene img{width:100%;max-height:380px;object-fit:contain;border-radius:10px;background:#f8edf4}
-.small{font-size:13px;color:#876e80}
-#status{color:#39764a;font-size:13px}
-footer{text-align:center;padding:25px;color:#947c8e;font-size:13px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.small{font-size:12px;color:#907b8c}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);gap:16px}
+.preview{background:#201722;border-radius:15px;padding:12px;text-align:center;color:white}
+.screen{width:min(100%,260px);aspect-ratio:9/16;margin:auto;background:#37283b;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
+.screen img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.screen .placeholder{padding:15px;color:#ead9e8}
+.screen .caption{position:absolute;bottom:12px;left:8px;right:8px;background:#0009;color:white;padding:8px;border-radius:7px;font-size:13px}
+.controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-top:12px}
+.timeline{display:flex;gap:9px;overflow-x:auto;padding:8px 2px 14px}
+.clip{flex:0 0 145px;border:2px solid #ead5e5;border-radius:12px;padding:8px;background:#fffaff}
+.clip.active{border-color:#a44284;background:#fff0fa}
+.clip img{width:100%;height:110px;object-fit:cover;border-radius:7px;background:#f3e9f1}
+.clip strong{display:block;margin:6px 0;font-size:13px}
+.clip input{font-size:12px;padding:7px;margin:3px 0}
+.scene{border:1px solid #efd9e8;border-radius:12px;padding:12px;margin:10px 0}
+.scene img{width:100%;max-height:250px;object-fit:contain;background:#f8edf4;border-radius:8px}
+.scene-actions{display:flex;flex-wrap:wrap;gap:4px}
+.status{font-size:13px;color:#39764a}
+footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}main{padding:10px}.panel{padding:13px}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🍓 FRUTI STUDIO</h1>
-  <p>Crea. Anima. Cuenta historias.</p>
+<h1>🍓 FRUTI STUDIO</h1>
+<p>Crea. Anima. Cuenta historias.</p>
 </header>
-<main>
-  <section class="panel">
-    <h2>🎬 Mi proyecto</h2>
-    <label>Nombre de la frutinovela</label>
-    <input id="projectName" placeholder="Ej. La boda que terminó en traición">
-    <label>Descripción de la historia</label>
-    <textarea id="description" placeholder="Escribe de qué trata tu historia..."></textarea>
-    <button onclick="saveProject()">Guardar proyecto</button>
-    <span id="status"></span>
-  </section>
 
-  <section class="panel">
-    <h2>🎭 Mis escenas</h2>
-    <p class="small">Sube una imagen vertical y escribe lo que ocurre en cada escena.</p>
-    <div id="scenes"></div>
-    <button onclick="addScene()">＋ Agregar escena</button>
-  </section>
+<main>
+<section class="panel">
+<h2>🎬 Mi proyecto</h2>
+<label>Nombre de la frutinovela</label>
+<input id="projectName" placeholder="Ej. La boda que terminó en traición">
+<label>Descripción</label>
+<textarea id="description" placeholder="Describe tu historia..."></textarea>
+<button onclick="saveProject(true)">Guardar proyecto</button>
+<span id="status" class="status"></span>
+</section>
+
+<div class="layout">
+<section class="panel">
+<h2>🎞️ Editor de video</h2>
+<div class="preview">
+<div class="screen" id="screen">
+<div class="placeholder">🍓<br>Agrega una imagen para comenzar</div>
+</div>
+<div class="controls">
+<button class="secondary" onclick="previousScene()">◀ Anterior</button>
+<button onclick="togglePlay()" id="playButton">▶ Reproducir</button>
+<button class="secondary" onclick="nextScene()">Siguiente ▶</button>
+</div>
+<p class="small" id="counter" style="color:#f6ddec">Escena 0 de 0</p>
+</div>
+<p class="small">Vista previa de las imágenes y el orden de tu episodio.</p>
+</section>
+
+<section class="panel">
+<h2>⏱️ Duración del episodio</h2>
+<div style="font-size:30px;font-weight:bold" id="totalTime">0 s</div>
+<p class="small">Suma de la duración de todas las escenas.</p>
+<h2 style="margin-top:24px">🎬 Formato</h2>
+<p>Vertical 9:16</p>
+<p class="small">Ideal para TikTok, Reels y Shorts.</p>
+</section>
+</div>
+
+<section class="panel">
+<h2>📽️ Línea de tiempo</h2>
+<p class="small">Selecciona una escena para verla. Ajusta su duración.</p>
+<div class="timeline" id="timeline"></div>
+</section>
+
+<section class="panel">
+<h2>🎭 Mis escenas</h2>
+<div id="scenes"></div>
+<button onclick="addScene()">＋ Agregar escena</button>
+</section>
 </main>
 <footer>FRUTI STUDIO · Tu imaginación se convierte en historias 🍓</footer>
 
 <script>
 let scenes=[];
 let nextId=1;
+let current=0;
+let playing=false;
+let playTimer=null;
 
 function addScene(){
-  const id=nextId++;
-  scenes.push({id,text:"",image:""});
-  renderScenes();
-  saveProject(false);
+scenes.push({id:nextId++,text:"",image:"",duration:5});
+render();
+saveProject(false);
+}
+
+function render(){
+renderScenes();
+renderTimeline();
+showPreview();
+updateTime();
 }
 
 function renderScenes(){
-  const area=document.getElementById("scenes");
-  area.innerHTML="";
-  scenes.forEach((scene,index)=>{
-    const card=document.createElement("div");
-    card.className="scene";
+const area=document.getElementById("scenes");
+area.innerHTML="";
+scenes.forEach((s,i)=>{
+const card=document.createElement("div");
+card.className="scene";
+const title=document.createElement("h3");
+title.textContent="Escena "+(i+1);
+card.appendChild(title);
 
-    const heading=document.createElement("h3");
-    heading.textContent="Escena "+(index+1);
-    card.appendChild(heading);
+const label=document.createElement("label");
+label.textContent="Descripción o diálogo";
+card.appendChild(label);
 
-    const label=document.createElement("label");
-    label.textContent="Descripción o diálogo";
-    card.appendChild(label);
+const txt=document.createElement("textarea");
+txt.placeholder="¿Qué ocurre en esta escena?";
+txt.value=s.text;
+txt.oninput=()=>{s.text=txt.value;saveProject(false);showPreview()};
+card.appendChild(txt);
 
-    const textarea=document.createElement("textarea");
-    textarea.placeholder="¿Qué sucede en esta escena?";
-    textarea.value=scene.text;
-    textarea.oninput=()=>{scene.text=textarea.value;saveProject(false)};
-    card.appendChild(textarea);
+const fileLabel=document.createElement("label");
+fileLabel.textContent="Imagen de la escena";
+card.appendChild(fileLabel);
 
-    const fileLabel=document.createElement("label");
-    fileLabel.textContent="Imagen de la escena";
-    card.appendChild(fileLabel);
+const file=document.createElement("input");
+file.type="file";
+file.accept="image/*";
+file.onchange=()=>{
+const f=file.files[0];
+if(!f)return;
+const reader=new FileReader();
+reader.onload=()=>{
+s.image=reader.result;
+render();
+saveProject(false);
+};
+reader.readAsDataURL(f);
+};
+card.appendChild(file);
 
-    const file=document.createElement("input");
-    file.type="file";
-    file.accept="image/*";
-    file.onchange=()=>{
-      const selected=file.files[0];
-      if(!selected)return;
-      const reader=new FileReader();
-      reader.onload=()=>{
-        scene.image=reader.result;
-        renderScenes();
-        saveProject(false);
-      };
-      reader.readAsDataURL(selected);
-    };
-    card.appendChild(file);
-
-    if(scene.image){
-      const img=document.createElement("img");
-      img.src=scene.image;
-      img.alt="Imagen de la escena "+(index+1);
-      card.appendChild(img);
-    }
-
-    const remove=document.createElement("button");
-    remove.className="danger";
-    remove.textContent="Eliminar escena";
-    remove.onclick=()=>{
-      scenes=scenes.filter(s=>s.id!==scene.id);
-      renderScenes();
-      saveProject(false);
-    };
-    card.appendChild(remove);
-    area.appendChild(card);
-  });
+if(s.image){
+const img=document.createElement("img");
+img.src=s.image;
+img.alt="Escena "+(i+1);
+card.appendChild(img);
 }
 
-function saveProject(show=true){
-  const data={
-    name:document.getElementById("projectName").value,
-    description:document.getElementById("description").value,
-    scenes:scenes
-  };
-  try{
-    localStorage.setItem("frutiStudioProject",JSON.stringify(data));
-    if(show)document.getElementById("status").textContent=" ✓ Proyecto guardado en este dispositivo";
-  }catch(error){
-    if(show)document.getElementById("status").textContent=" No hay espacio suficiente para guardar las imágenes.";
-  }
+const durationLabel=document.createElement("label");
+durationLabel.textContent="Duración en segundos";
+card.appendChild(durationLabel);
+
+const duration=document.createElement("input");
+duration.type="number";
+duration.min="1";
+duration.max="60";
+duration.value=s.duration||5;
+duration.onchange=()=>{
+s.duration=Math.max(1,Math.min(60,Number(duration.value)||5));
+renderTimeline();
+updateTime();
+saveProject(false);
+};
+card.appendChild(duration);
+
+const actions=document.createElement("div");
+actions.className="scene-actions";
+const up=document.createElement("button");
+up.className="secondary";
+up.textContent="↑ Subir";
+up.disabled=i===0;
+up.onclick=()=>moveScene(i,-1);
+actions.appendChild(up);
+
+const down=document.createElement("button");
+down.className="secondary";
+down.textContent="↓ Bajar";
+down.disabled=i===scenes.length-1;
+down.onclick=()=>moveScene(i,1);
+actions.appendChild(down);
+
+const remove=document.createElement("button");
+remove.className="secondary";
+remove.textContent="Eliminar";
+remove.onclick=()=>deleteScene(s.id);
+actions.appendChild(remove);
+card.appendChild(actions);
+area.appendChild(card);
+});
+}
+
+function renderTimeline(){
+const area=document.getElementById("timeline");
+area.innerHTML="";
+scenes.forEach((s,i)=>{
+const clip=document.createElement("div");
+clip.className="clip"+(i===current?" active":"");
+clip.onclick=()=>selectScene(i);
+
+const img=document.createElement("img");
+img.src=s.image||"";
+img.alt=s.image?"Imagen de escena":"Sin imagen";
+clip.appendChild(img);
+
+const title=document.createElement("strong");
+title.textContent="Escena "+(i+1);
+clip.appendChild(title);
+
+const time=document.createElement("span");
+time.className="small";
+time.textContent=(s.duration||5)+" segundos";
+clip.appendChild(time);
+area.appendChild(clip);
+});
+}
+
+function showPreview(){
+const screen=document.getElementById("screen");
+screen.innerHTML="";
+const s=scenes[current];
+if(!s){
+screen.textContent="🍓 Agrega una escena";
+document.getElementById("counter").textContent="Escena 0 de 0";
+return;
+}
+if(s.image){
+const img=document.createElement("img");
+img.src=s.image;
+img.alt="Vista previa";
+screen.appendChild(img);
+}else{
+const placeholder=document.createElement("div");
+placeholder.className="placeholder";
+placeholder.textContent="🍓 Sube una imagen a esta escena";
+screen.appendChild(placeholder);
+}
+if(s.text){
+const caption=document.createElement("div");
+caption.className="caption";
+caption.textContent=s.text;
+screen.appendChild(caption);
+}
+document.getElementById("counter").textContent=
+"Escena "+(current+1)+" de "+scenes.length;
+}
+
+function selectScene(i){
+stopPlay();
+current=i;
+renderTimeline();
+showPreview();
+}
+
+function nextScene(){
+if(!scenes.length)return;
+current=(current+1)%scenes.length;
+renderTimeline();
+showPreview();
+}
+function previousScene(){
+if(!scenes.length)return;
+current=(current-1+scenes.length)%scenes.length;
+renderTimeline();
+showPreview();
+}
+
+function moveScene(i,dir){
+const target=i+dir;
+if(target<0||target>=scenes.length)return;
+[scenes[i],scenes[target]]=[scenes[target],scenes[i]];
+current=target;
+render();
+saveProject(false);
+}
+
+function deleteScene(id){
+scenes=scenes.filter(s=>s.id!==id);
+current=Math.min(current,Math.max(0,scenes.length-1));
+render();
+saveProject(false);
+}
+
+function updateTime(){
+const total=scenes.reduce((sum,s)=>sum+(Number(s.duration)||5),0);
+document.getElementById("totalTime").textContent=total+" s";
+}
+
+function togglePlay(){
+if(playing){stopPlay();return}
+if(!scenes.length)return;
+playing=true;
+document.getElementById("playButton").textContent="Ⅱ Pausar";
+runScene();
+}
+
+function runScene(){
+if(!playing)return;
+showPreview();
+renderTimeline();
+const duration=(Number(scenes[current]?.duration)||5)*1000;
+playTimer=setTimeout(()=>{
+if(!playing)return;
+if(current<scenes.length-1){
+current++;
+runScene();
+}else{
+stopPlay();
+}
+},duration);
+}
+
+function stopPlay(){
+playing=false;
+clearTimeout(playTimer);
+document.getElementById("playButton").textContent="▶ Reproducir";
+}
+
+function saveProject(show){
+const data={
+name:document.getElementById("projectName").value,
+description:document.getElementById("description").value,
+scenes
+};
+try{
+localStorage.setItem("frutiStudioProject",JSON.stringify(data));
+if(show)document.getElementById("status").textContent=" ✓ Proyecto guardado";
+}catch(e){
+if(show)document.getElementById("status").textContent=" No hay espacio suficiente. Prueba con imágenes más pequeñas.";
+}
 }
 
 function loadProject(){
-  try{
-    const saved=JSON.parse(localStorage.getItem("frutiStudioProject"));
-    if(!saved)return;
-    document.getElementById("projectName").value=saved.name||"";
-    document.getElementById("description").value=saved.description||"";
-    scenes=saved.scenes||[];
-    nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
-    renderScenes();
-  }catch(error){}
+try{
+const saved=JSON.parse(localStorage.getItem("frutiStudioProject"));
+if(saved){
+document.getElementById("projectName").value=saved.name||"";
+document.getElementById("description").value=saved.description||"";
+scenes=saved.scenes||[];
+scenes.forEach(s=>{s.duration=s.duration||5});
+nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
+}
+}catch(e){}
+if(!scenes.length)addScene();
+render();
 }
 loadProject();
-if(scenes.length===0)addScene();
 </script>
 </body>
 </html>
