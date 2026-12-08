@@ -29,7 +29,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .screen .caption{position:absolute;bottom:12px;left:8px;right:8px;background:#0009;color:white;padding:8px;border-radius:7px;font-size:13px}
 .controls{display:flex;justify-content:center;gap:5px;flex-wrap:wrap;margin-top:12px}
 .timeline{display:flex;gap:9px;overflow-x:auto;padding:8px 2px 14px}
-.clip{flex:0 0 145px;border:2px solid #ead5e5;border-radius:12px;padding:8px;background:#fffaff;cursor:pointer}
+.clip{flex:0 0 145px;border:2px solid #ead5e5;border-radius:12px;padding:8px;background:#fffaff;cursor:grab;user-select:none}
+.clip:active{cursor:grabbing}
+.clip.dragging{opacity:.45;border-style:dashed}
+.clip.drag-over{border-color:#873c75;background:#fce8f5;transform:scale(1.02)}
 .clip.active{border-color:#a44284;background:#fff0fa}
 .clip img{width:100%;height:110px;object-fit:cover;border-radius:7px;background:#f3e9f1}
 .clip strong{display:block;margin:6px 0;font-size:13px}
@@ -151,7 +154,7 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 
 <section class="panel">
 <h2>📽️ Línea de tiempo</h2>
-<p class="small">Selecciona una escena para verla y revisar su duración.</p>
+<p class="small">Arrastra las tarjetas para cambiar el orden. Haz clic en una escena para seleccionarla.</p>
 <div class="timeline" id="timeline"></div>
 </section>
 
@@ -282,10 +285,10 @@ card.appendChild(speedLabel);
 
 const speed=document.createElement("select");
 [["slow","Suave"],["medium","Media"],["fast","Rápida"]].forEach(([value,label])=>{
-const option=document.createElement("option");
-option.value=value;
-option.textContent=label;
-speed.appendChild(option);
+ const option=document.createElement("option");
+ option.value=value;
+ option.textContent=label;
+ speed.appendChild(option);
 });
 speed.value=s.motionSpeed||"medium";
 speed.onchange=()=>{s.motionSpeed=speed.value;saveProject(false)};
@@ -325,7 +328,31 @@ area.innerHTML="";
 scenes.forEach((s,i)=>{
 const clip=document.createElement("div");
 clip.className="clip"+(i===current?" active":"");
+clip.draggable=true;
+clip.dataset.sceneId=String(s.id);
+clip.title="Arrastra para cambiar el orden";
 clip.onclick=()=>selectScene(i);
+clip.ondragstart=e=>{
+ e.dataTransfer.effectAllowed="move";
+ e.dataTransfer.setData("text/plain",String(s.id));
+ clip.classList.add("dragging");
+};
+clip.ondragend=()=>{
+ clip.classList.remove("dragging");
+ area.querySelectorAll(".clip").forEach(el=>el.classList.remove("drag-over"));
+};
+clip.ondragover=e=>{
+ e.preventDefault();
+ e.dataTransfer.dropEffect="move";
+ clip.classList.add("drag-over");
+};
+clip.ondragleave=()=>clip.classList.remove("drag-over");
+clip.ondrop=e=>{
+ e.preventDefault();
+ clip.classList.remove("drag-over");
+ const draggedId=Number(e.dataTransfer.getData("text/plain"));
+ reorderSceneById(draggedId,s.id);
+};
 
 const img=document.createElement("img");
 if(s.image)img.src=s.image;
@@ -342,6 +369,18 @@ time.textContent=(s.duration||5)+" segundos";
 clip.appendChild(time);
 area.appendChild(clip);
 });
+}
+
+function reorderSceneById(draggedId,targetId){
+if(draggedId===targetId)return;
+const from=scenes.findIndex(s=>s.id===draggedId);
+const to=scenes.findIndex(s=>s.id===targetId);
+if(from<0||to<0)return;
+const [moved]=scenes.splice(from,1);
+scenes.splice(to,0,moved);
+current=scenes.findIndex(s=>s.id===moved.id);
+render();
+saveProject(false);
 }
 
 function showPreview(){
