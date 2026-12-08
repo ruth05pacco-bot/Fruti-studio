@@ -37,6 +37,9 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .scene img{width:100%;max-height:250px;object-fit:contain;background:#f8edf4;border-radius:8px}
 .scene-actions{display:flex;flex-wrap:wrap;gap:4px}
 .status{font-size:13px;color:#39764a}
+.exportCanvas{width:min(100%,300px);aspect-ratio:9/16;background:#211722;border-radius:12px;display:block;margin:10px auto;object-fit:contain}
+.progress{height:10px;background:#f0dce9;border-radius:20px;overflow:hidden}
+.progress>div{height:100%;width:0;background:#a44284;transition:width .15s}
 hr{border:0;border-top:1px solid #efd9e8;margin:18px 0}
 @media(max-width:720px){.layout{grid-template-columns:1fr}main{padding:10px}.panel{padding:13px}}
 footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
@@ -120,6 +123,31 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 </section>
 
 <section class="panel">
+<h2>✨ Movimiento y exportación</h2>
+<p class="small">Añade movimiento suave a tus ilustraciones y genera un video a 30 fotogramas por segundo.</p>
+<label>Movimiento predeterminado</label>
+<select id="defaultMotion">
+<option value="zoom">Acercamiento suave</option>
+<option value="zoomOut">Alejamiento suave</option>
+<option value="panLeft">Desplazamiento izquierda</option>
+<option value="panRight">Desplazamiento derecha</option>
+<option value="none">Imagen fija</option>
+</select>
+<label>Duración de transición</label>
+<select id="transitionDuration">
+<option value="0.5">0,5 segundos</option>
+<option value="1" selected>1 segundo</option>
+<option value="1.5">1,5 segundos</option>
+<option value="2">2 segundos</option>
+</select>
+<button onclick="previewAnimation()">▶ Vista previa animada</button>
+<canvas id="exportCanvas" class="exportCanvas" width="720" height="1280"></canvas>
+<button onclick="exportVideo()" id="exportButton">🎬 Generar y descargar video</button>
+<div class="progress"><div id="exportProgress"></div></div>
+<p id="exportStatus" class="small">La narración se añadirá después en CapCut. La descarga puede ser MP4 o WebM según el navegador.</p>
+</section>
+
+<section class="panel">
 <h2>📽️ Línea de tiempo</h2>
 <p class="small">Selecciona una escena para verla y revisar su duración.</p>
 <div class="timeline" id="timeline"></div>
@@ -137,7 +165,7 @@ footer{text-align:center;padding:20px;color:#947c8e;font-size:12px}
 let scenes=[],nextId=1,current=0,playing=false,playTimer=null;
 
 function addScene(){
-scenes.push({id:nextId++,text:"",image:"",duration:5});
+scenes.push({id:nextId++,text:"",image:"",duration:5,motion:"zoom"});
 render();
 saveProject(false);
 }
@@ -230,6 +258,21 @@ saveProject(false);
 presets.appendChild(preset);
 });
 card.appendChild(presets);
+
+const motionLabel=document.createElement("label");
+motionLabel.textContent="Movimiento de esta escena";
+card.appendChild(motionLabel);
+
+const motion=document.createElement("select");
+[["zoom","Acercamiento suave"],["zoomOut","Alejamiento suave"],["panLeft","Desplazamiento izquierda"],["panRight","Desplazamiento derecha"],["none","Imagen fija"]].forEach(([value,label])=>{
+const option=document.createElement("option");
+option.value=value;
+option.textContent=label;
+motion.appendChild(option);
+});
+motion.value=s.motion||"zoom";
+motion.onchange=()=>{s.motion=motion.value;saveProject(false)};
+card.appendChild(motion);
 
 const actions=document.createElement("div");
 actions.className="scene-actions";
@@ -388,7 +431,9 @@ function saveProject(show){
 const data={
 name:document.getElementById("projectName").value,
 description:document.getElementById("description").value,
-scenes
+scenes,
+defaultMotion:document.getElementById("defaultMotion")?.value||"zoom",
+transitionDuration:document.getElementById("transitionDuration")?.value||"1"
 };
 try{
 localStorage.setItem("frutiStudioProject",JSON.stringify(data));
@@ -405,7 +450,9 @@ if(saved){
 document.getElementById("projectName").value=saved.name||"";
 document.getElementById("description").value=saved.description||"";
 scenes=saved.scenes||[];
-scenes.forEach(s=>s.duration=s.duration||5);
+scenes.forEach(s=>{s.duration=s.duration||5;s.motion=s.motion||"zoom"});
+if(saved.defaultMotion)document.getElementById("defaultMotion").value=saved.defaultMotion;
+if(saved.transitionDuration)document.getElementById("transitionDuration").value=saved.transitionDuration;
 nextId=Math.max(0,...scenes.map(s=>s.id||0))+1;
 }
 }catch(e){}
@@ -413,18 +460,224 @@ if(!scenes.length)addScene();
 render();
 }
 
+let previewAnimationId=null;
+
+function loadSceneImage(scene){
+return new Promise(resolve=>{
+if(!scene||!scene.image){resolve(null);return;}
+const img=new Image();
+img.onload=()=>resolve(img);
+img.onerror=()=>resolve(null);
+img.src=scene.image;
+});
+}
+
+function drawCover(ctx,img,progress,motion){
+const W=ctx.canvas.width,H=ctx.canvas.height;
+ctx.fillStyle="#211722";
+ctx.fillRect(0,0,W,H);
+if(!img)return;
+
+const base=Math.max(W/img.width,H/img.height);
+let scale=base,dx=0,dy=0;
+
+if(motion==="zoom")scale=base*(1+.12*progress);
+if(motion==="zoomOut")scale=base*(1.12-.12*progress);
+
+if(motion==="panLeft"||motion==="panRight"){
+scale=base*1.12;
+dx=(W-img.width*scale)*(motion==="panLeft"?progress:1-progress);
+}
+
+const dw=img.width*scale,dh=img.height*scale;
+
+if(motion==="zoom"||motion==="zoomOut"){
+dx=(W-dw)/2;
+}
+dy=(H-dh)/2;
+
+ctx.drawImage(img,dx,dy,dw,dh);
+}
+
+async function previewAnimation(){
+if(!scenes.length){
+alert("Agrega escenas primero.");
+return;
+}
+
+cancelAnimationFrame(previewAnimationId);
+
+const canvas=document.getElementById("exportCanvas");
+const ctx=canvas.getContext("2d");
+const images=await Promise.all(scenes.map(loadSceneImage));
+const total=scenes.reduce((a,s)=>a+(Number(s.duration)||5),0);
+const start=performance.now();
+
+function frame(now){
+const elapsed=((now-start)/1000)%total;
+let acc=0,index=0,local=0;
+
+for(let i=0;i<scenes.length;i++){
+const d=Number(scenes[i].duration)||5;
+if(elapsed<acc+d){
+index=i;
+local=(elapsed-acc)/d;
+break;
+}
+acc+=d;
+}
+
+drawCover(ctx,images[index],local,scenes[index].motion||document.getElementById("defaultMotion").value);
+
+const trans=Number(document.getElementById("transitionDuration").value)||1;
+const dur=Number(scenes[index].duration)||5;
+
+if(index<scenes.length-1&&dur-local*dur<trans&&images[index+1]){
+const alpha=Math.min(1,(trans-(dur-local*dur))/trans);
+ctx.globalAlpha=alpha;
+drawCover(ctx,images[index+1],0,scenes[index+1].motion||"zoom");
+ctx.globalAlpha=1;
+}
+
+previewAnimationId=requestAnimationFrame(frame);
+}
+
+previewAnimationId=requestAnimationFrame(frame);
+}
+
+async function exportVideo(){
+if(!scenes.length){
+alert("Agrega al menos una escena.");
+return;
+}
+
+if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder){
+alert("Tu navegador no permite exportar video aquí. Prueba con Chrome actualizado.");
+return;
+}
+
+cancelAnimationFrame(previewAnimationId);
+
+const status=document.getElementById("exportStatus");
+const progress=document.getElementById("exportProgress");
+const button=document.getElementById("exportButton");
+
+button.disabled=true;
+status.textContent="Preparando imágenes...";
+
+try{
+const images=await Promise.all(scenes.map(loadSceneImage));
+const canvas=document.getElementById("exportCanvas");
+const ctx=canvas.getContext("2d");
+const fps=30;
+const stream=canvas.captureStream(fps);
+
+const candidates=[
+'video/mp4;codecs="avc1.42E01E"',
+"video/mp4",
+"video/webm;codecs=vp9",
+"video/webm;codecs=vp8",
+"video/webm"
+];
+
+const mime=candidates.find(t=>MediaRecorder.isTypeSupported(t))||"";
+
+const recorder=new MediaRecorder(
+stream,
+mime?{mimeType:mime,videoBitsPerSecond:6000000}:{videoBitsPerSecond:6000000}
+);
+
+const chunks=[];
+recorder.ondataavailable=e=>{
+if(e.data&&e.data.size)chunks.push(e.data);
+};
+
+const stopped=new Promise((resolve,reject)=>{
+recorder.onstop=resolve;
+recorder.onerror=()=>reject(new Error("Falló la grabación"));
+});
+
+recorder.start(250);
+
+const transition=Number(document.getElementById("transitionDuration").value)||1;
+const durations=scenes.map(s=>Math.max(1,Math.min(300,Number(s.duration)||5)));
+const total=durations.reduce((a,b)=>a+b,0);
+let elapsed=0;
+
+for(let i=0;i<scenes.length;i++){
+const frames=Math.round(durations[i]*fps);
+
+for(let f=0;f<frames;f++){
+const t=f/frames;
+
+drawCover(ctx,images[i],t,scenes[i].motion||document.getElementById("defaultMotion").value);
+
+const remaining=durations[i]-t*durations[i];
+
+if(i<scenes.length-1&&remaining<transition&&images[i+1]){
+ctx.globalAlpha=Math.min(1,(transition-remaining)/transition);
+drawCover(ctx,images[i+1],0,scenes[i+1].motion||"zoom");
+ctx.globalAlpha=1;
+}
+
+await new Promise(r=>setTimeout(r,1000/fps));
+
+progress.style.width=((elapsed+f/fps)/total*100)+"%";
+}
+
+elapsed+=durations[i];
+}
+
+await new Promise(r=>setTimeout(r,300));
+recorder.stop();
+await stopped;
+
+stream.getTracks().forEach(t=>t.stop());
+
+const type=recorder.mimeType||"video/webm";
+const ext=type.includes("mp4")?"mp4":"webm";
+const blob=new Blob(chunks,{type});
+const url=URL.createObjectURL(blob);
+
+const a=document.createElement("a");
+a.href=url;
+a.download=(document.getElementById("projectName").value.trim().replace(/[^a-z0-9-_]/gi,"_")||"fruti-studio-video")+"."+ext;
+
+document.body.appendChild(a);
+a.click();
+a.remove();
+
+setTimeout(()=>URL.revokeObjectURL(url),60000);
+
+status.textContent=ext==="mp4"
+?"¡Video MP4 descargado!"
+:"Video descargado en WebM. Este navegador no permite grabación MP4 directa; se puede convertir después.";
+
+progress.style.width="100%";
+
+}catch(err){
+status.textContent="No se pudo exportar: "+err.message;
+}finally{
+button.disabled=false;
+}
+}
+
 function populateVoices(){
 const select=document.getElementById("voiceSelect");
 if(!select||!("speechSynthesis" in window))return;
+
 const previous=select.value;
 const voices=window.speechSynthesis.getVoices();
+
 select.innerHTML='<option value="">Voz predeterminada</option>';
+
 voices.forEach((voice,index)=>{
 const option=document.createElement("option");
 option.value=String(index);
 option.textContent=voice.name+" ("+voice.lang+")";
 select.appendChild(option);
 });
+
 if(previous)select.value=previous;
 }
 
@@ -433,48 +686,70 @@ if(!("speechSynthesis" in window)){
 alert("Este navegador no ofrece lectura de texto a voz. Prueba con Chrome actualizado.");
 return;
 }
+
 const text=document.getElementById("voiceText").value.trim();
+
 if(!text){
 alert("Escribe primero la narración o el diálogo.");
 return;
 }
+
 window.speechSynthesis.cancel();
+
 const utterance=new SpeechSynthesisUtterance(text);
 const voices=window.speechSynthesis.getVoices();
 const selected=document.getElementById("voiceSelect").value;
-if(selected!==""&&voices[Number(selected)])utterance.voice=voices[Number(selected)];
+
+if(selected!==""&&voices[Number(selected)]){
+utterance.voice=voices[Number(selected)];
+}
+
 utterance.lang=(utterance.voice&&utterance.voice.lang)||"es-ES";
 utterance.rate=Number(document.getElementById("voiceRate").value)||1;
+
 window.speechSynthesis.speak(utterance);
 }
 
 function stopSpeech(){
-if("speechSynthesis" in window)window.speechSynthesis.cancel();
+if("speechSynthesis" in window){
+window.speechSynthesis.cancel();
+}
 }
 
 function setupAudioUpload(){
 const file=document.getElementById("audioFile");
 const player=document.getElementById("audioPreview");
 const volume=document.getElementById("audioVolume");
+
 if(!file||!player)return;
+
 file.onchange=()=>{
 const selected=file.files&&file.files[0];
 if(!selected)return;
-if(player.dataset.url)URL.revokeObjectURL(player.dataset.url);
+
+if(player.dataset.url){
+URL.revokeObjectURL(player.dataset.url);
+}
+
 const url=URL.createObjectURL(selected);
 player.src=url;
 player.dataset.url=url;
 player.style.display="block";
+
 document.getElementById("audioStatus").textContent="Audio cargado: "+selected.name;
 player.volume=Number(volume.value)/100;
 };
-volume.oninput=()=>{player.volume=Number(volume.value)/100};
+
+volume.oninput=()=>{
+player.volume=Number(volume.value)/100;
+};
 }
 
 if("speechSynthesis" in window){
 populateVoices();
 window.speechSynthesis.onvoiceschanged=populateVoices;
 }
+
 setupAudioUpload();
 loadProject();
 </script>
