@@ -472,10 +472,12 @@ img.src=scene.image;
 });
 }
 
-function drawCover(ctx,img,progress,motion){
+function drawCover(ctx,img,progress,motion,clear=true){
 const W=ctx.canvas.width,H=ctx.canvas.height;
+if(clear){
 ctx.fillStyle="#211722";
 ctx.fillRect(0,0,W,H);
+}
 if(!img)return;
 
 const base=Math.max(W/img.width,H/img.height);
@@ -497,6 +499,25 @@ dx=(W-dw)/2;
 dy=(H-dh)/2;
 
 ctx.drawImage(img,dx,dy,dw,dh);
+}
+
+function drawTransition(ctx,currentImg,nextImg,currentProgress,nextProgress,currentMotion,nextMotion,alpha){
+drawCover(ctx,currentImg,currentProgress,currentMotion,true);
+
+if(!nextImg)return;
+
+const W=ctx.canvas.width,H=ctx.canvas.height;
+const temp=document.createElement("canvas");
+temp.width=W;
+temp.height=H;
+const tempCtx=temp.getContext("2d");
+
+drawCover(tempCtx,nextImg,nextProgress,nextMotion,true);
+
+ctx.save();
+ctx.globalAlpha=alpha;
+ctx.drawImage(temp,0,0,W,H);
+ctx.restore();
 }
 
 async function previewAnimation(){
@@ -527,16 +548,27 @@ break;
 acc+=d;
 }
 
+const duration=Number(scenes[index].duration)||5;
+const transition=Number(document.getElementById("transitionDuration").value)||1;
+const remaining=duration-local*duration;
+const nextIndex=(index+1)%scenes.length;
+const nextDuration=Number(scenes[nextIndex].duration)||5;
+
+if(index<scenes.length-1&&remaining<transition&&images[nextIndex]){
+const alpha=Math.min(1,Math.max(0,(transition-remaining)/transition));
+const nextProgress=Math.min(1,Math.max(0,(transition-remaining)/nextDuration));
+drawTransition(
+ctx,
+images[index],
+images[nextIndex],
+local,
+nextProgress,
+scenes[index].motion||"zoom",
+scenes[nextIndex].motion||"zoom",
+alpha
+);
+}else{
 drawCover(ctx,images[index],local,scenes[index].motion||document.getElementById("defaultMotion").value);
-
-const trans=Number(document.getElementById("transitionDuration").value)||1;
-const dur=Number(scenes[index].duration)||5;
-
-if(index<scenes.length-1&&dur-local*dur<trans&&images[index+1]){
-const alpha=Math.min(1,(trans-(dur-local*dur))/trans);
-ctx.globalAlpha=alpha;
-drawCover(ctx,images[index+1],0,scenes[index+1].motion||"zoom");
-ctx.globalAlpha=1;
 }
 
 previewAnimationId=requestAnimationFrame(frame);
@@ -609,15 +641,24 @@ const frames=Math.round(durations[i]*fps);
 
 for(let f=0;f<frames;f++){
 const t=f/frames;
-
-drawCover(ctx,images[i],t,scenes[i].motion||document.getElementById("defaultMotion").value);
-
 const remaining=durations[i]-t*durations[i];
 
 if(i<scenes.length-1&&remaining<transition&&images[i+1]){
-ctx.globalAlpha=Math.min(1,(transition-remaining)/transition);
-drawCover(ctx,images[i+1],0,scenes[i+1].motion||"zoom");
-ctx.globalAlpha=1;
+const alpha=Math.min(1,Math.max(0,(transition-remaining)/transition));
+const nextProgress=Math.min(1,(transition-remaining)/(durations[i+1]||5));
+
+drawTransition(
+ctx,
+images[i],
+images[i+1],
+t,
+nextProgress,
+scenes[i].motion||document.getElementById("defaultMotion").value,
+scenes[i+1].motion||"zoom",
+alpha
+);
+}else{
+drawCover(ctx,images[i],t,scenes[i].motion||document.getElementById("defaultMotion").value);
 }
 
 await new Promise(r=>setTimeout(r,1000/fps));
